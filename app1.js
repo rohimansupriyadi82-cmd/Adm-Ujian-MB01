@@ -2711,7 +2711,7 @@ function fitJadwal() {
                 if (mode === 'album') {
                     const img = dnPhotos[s.nisn] || (s.nisn ? "" : dnPhotos[s.no]) || "";
                     const imgTag = img ? `<img src="${img}">` : `<div style="font-size:7pt; color:#ccc;">FOTO</div>`;
-                    gridHtml += `<div class="student-card"><div class="photo-frame">${imgTag}</div><div class="id-label">${s.no}</div><div class="nisn-label">NISN: ${s.nisn}</div><div style="width:38mm;font-size:7.5pt;font-weight:800;text-align:center;line-height:1.15;text-transform:uppercase;">${s.nama}</div></div>`;
+                    gridHtml += `<div class="student-card"><div class="photo-frame">${imgTag}</div><div class="id-label">${s.nama}</div><div class="nisn-label">No. ${s.no} &bull; NISN: ${s.nisn}</div></div>`;
                 } else {
                     const colIdx = idx % cols;
                     const pal = palette[colIdx % palette.length];
@@ -2738,7 +2738,7 @@ function fitJadwal() {
                 ? `<div style="text-align:center; margin-bottom:5px;"><div style="display:inline-block; padding:3px 15px; font-weight:800; font-size:12pt; text-transform:uppercase;">${document.getElementById('title-album').value}</div><div style="margin-top:3px; font-weight:700; font-size:10pt;">RUANGAN: <span style="font-size:14pt; font-weight:900;">${roomNum}</span>${kelasBadge}</div></div>`
                 : `<div style="text-align:center; margin-bottom:6px;"><div class="denah-banner-title">${document.getElementById('title-denah').value}</div><br><div class="denah-room-pill"><span>RUANG UJIAN:</span><span style="font-size:13pt; font-weight:900;">${roomNum}</span><span>${kelasBadge}${countBadge}</span></div></div>`;
             const mejaPengawas = isDenah ? `<div class="denah-meja-pengawas">MEJA PENGAWAS</div>` : '';
-            return `<div class="dn-page dn-pp-${scaleClass}${withFoto ? ' dn-foto-mode' : ''}" style="${pageStyle}">${dnKop()}${headerJudul}${mejaPengawas}<div class="photo-grid" style="grid-template-columns: repeat(${cols}, 1fr);">${gridHtml}</div></div>`;
+            return `<div class="dn-page dn-pp-${scaleClass}${withFoto ? ' dn-foto-mode' : ''}${mode === 'album' ? ' dn-album-mode' : ''}" style="${pageStyle}">${dnKop()}${headerJudul}${mejaPengawas}<div class="photo-grid" style="grid-template-columns: repeat(${cols}, 1fr);">${gridHtml}</div></div>`;
         }
 
         function dnAbsen(chunk, perPage, pageIdx) {
