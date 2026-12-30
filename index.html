@@ -3698,7 +3698,7 @@ pasang();
     kelas: ['rombel saat ini', 'kelas', 'rombel'], nopes: ['no peserta', 'nomor peserta'],
     ibu: ['nama ibu kandung', 'nama ibu', 'data ibu nama'],
     jenis: ['jenis ptk', 'jabatan', 'jabatan dinas'], tugas: ['tugas tambahan'], panitia: ['jabatan panitia', 'jabatan dalam panitia'],
-    peserta: ['nomor sertifikat'], tahun: ['tahun sertifikasi'], bidang: ['bidang studi']
+    meja: ['no meja', 'nomor meja'], peserta: ['nomor sertifikat'], tahun: ['tahun sertifikasi'], bidang: ['bidang studi']
   };
   /* Membaca satu sheet, termasuk judul 2 baris ala unduhan Dapodik */
   function baca(sheet) {
@@ -3764,6 +3764,25 @@ pasang();
     kartu('kdNisn', 'nisn', siswa.filter(function (o) { return o.nisn; }), function (o) { return { nisn: o.nisn, nama: o.nama, gender: jk(o), tempat: o.tempat || '', tanggal: iso(o.tgl), ibu: o.ibu || '' }; });
     kartu('kdNuptk', 'nuptk', gtk.filter(function (o) { return o.nuptk; }), function (o) { return { nuptk: o.nuptk, nama: o.nama, gender: jk(o), tempat: o.tempat || '', tanggal: iso(o.tgl) }; });
     kartu('kdNrg', 'nrg', gtk.filter(function (o) { return o.nrg; }), function (o) { return { nrg: o.nrg, nama: o.nama, nuptk: o.nuptk || '', peserta: o.peserta || '', tahun: o.tahun || '', bidang: o.bidang || '' }; });
+    /* Cetak No Meja */
+    if (siswa.length) {
+      var ml = get('db_murid_presisi', []);
+      put('db_murid_presisi', get('dbSiswa', []).map(function (d, i) {
+        var o = siswa[i], x = cari(ml, d, 'nisn') || {};
+        return { nama: d.nama, nisn: d.nisn, kelas: d.kelas, noMeja: o.meja || x.noMeja || String(i + 1), no_peserta: d.no_peserta };
+      }));
+    }
+    /* Jadwal Ujian dari sheet "Jadwal" */
+    sheets.filter(function (sh) { return /^jadwal/.test(n(sh.nama)); }).slice(0, 1).forEach(function (sh) {
+      var r = sh.rows, h = r.findIndex(function (b) { return b.map(n).some(function (c) { return c === 'mapel' || c === 'mata pelajaran'; }); });
+      if (h < 0) return;
+      var head = r[h].map(n);
+      function ambil(b, nama) { for (var i = 0; i < nama.length; i++) { var j = head.indexOf(nama[i]); if (j > -1) return String(b[j]).trim(); } return ''; }
+      var jd = r.slice(h + 1).map(function (b, i) {
+        return { id: i + 1, kelas: /siang/i.test(ambil(b, ['shift', 'sesi', 'kelas'])) ? 'siang' : 'pagi', hari: ambil(b, ['hari']), tahun: ambil(b, ['tanggal']), pukul: ambil(b, ['pukul', 'waktu', 'jam']), mapel: ambil(b, ['mapel', 'mata pelajaran']) };
+      }).filter(function (j) { return j.mapel; });
+      if (jd.length) { put('dbJadwal', jd); localStorage.removeItem('dbJadwalKelas'); }
+    });
     var p = get('dbPanitia', []);
     if (pan.length) {
       put('dbPanitia', pan.map(function (o, i) {
@@ -3773,6 +3792,12 @@ pasang();
     } else if (p.length) {
       p.forEach(function (x) { var g = gtk.find(function (o) { return sama(o, x); }); if (g && g.nip) x.nip = g.nip; });
       put('dbPanitia', p);
+    }
+    /* ID Card Panitia yang sudah dibuat: perbarui NIP */
+    var kp = get('kpList', null);
+    if (kp && kp.list) {
+      kp.list.forEach(function (x) { var g = gtk.find(function (o) { return sama(o, x); }); if (g && g.nip) x.nip = g.nip; });
+      put('kpList', kp);
     }
     var ks = gtk.find(function (o) { return /^(plt )?kepala sekolah/.test(n(o.jenis)) || /^(plt )?kepala sekolah/.test(n(o.tugas)); });
     var sek = get('dbSekolah', null);
@@ -3785,7 +3810,7 @@ pasang();
     if (!c.url || !c.kunci) return;
     fetch(c.url + '?kunci=' + encodeURIComponent(c.kunci)).then(function (r) { return r.json(); }).then(function (d) {
       if (!d.ok) throw new Error(d.pesan);
-      var h = sidik(JSON.stringify(d.sheets));
+      var h = sidik('v2' + JSON.stringify(d.sheets));
       if (!manual && h === c.sidik) return;
       var hasil = terapkan(d.sheets, c);
       c.sidik = h; c.info = hasil + ' (' + new Date().toLocaleString('id-ID') + ')'; put(KEY, c);
