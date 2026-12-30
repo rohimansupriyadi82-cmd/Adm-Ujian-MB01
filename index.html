@@ -3739,9 +3739,10 @@ pasang();
     if (!siswa.length && !gtk.length) throw new Error('Tidak ada data terbaca. Pastikan ada kolom Nama dan NISN/Kelas (siswa) atau NUPTK/NIP/Jenis PTK (guru).');
     if (siswa.length) {
       var lama = get('dbSiswa', []);
+      var urut = {};
       put('dbSiswa', siswa.map(function (o, i) {
         var x = cari(lama, o, 'nisn') || {};
-        return { id: x.id || Date.now() + i, no_peserta: o.nopes || x.no_peserta || '', nisn: o.nisn || '', nama: o.nama, jk: o.jk, tempat_lahir: o.tempat || '', tgl_lahir: o.tgl || '', kelas: o.kelas || '', foto: x.foto || '' };
+        return { id: x.id || Date.now() + i, no_peserta: ('00' + (urut[n(o.kelas)] = (urut[n(o.kelas)] || 0) + 1)).slice(-3), nisn: o.nisn || '', nama: o.nama, jk: o.jk, tempat_lahir: o.tempat || '', tgl_lahir: o.tgl || '', kelas: o.kelas || '', foto: x.foto || '' };
       }));
       var meja = get('db_murid_presisi', []);
       meja.forEach(function (m) { var s = m.nisn && siswa.find(function (o) { return o.nisn === m.nisn; }); if (s) { m.nama = s.nama; m.kelas = s.kelas; } });
@@ -3769,7 +3770,7 @@ pasang();
       var ml = get('db_murid_presisi', []);
       put('db_murid_presisi', get('dbSiswa', []).map(function (d, i) {
         var o = siswa[i], x = cari(ml, d, 'nisn') || {};
-        return { nama: d.nama, nisn: d.nisn, kelas: d.kelas, noMeja: o.meja || x.noMeja || String(i + 1), no_peserta: d.no_peserta };
+        return { nama: d.nama, nisn: d.nisn, kelas: d.kelas, noMeja: o.meja || d.no_peserta, no_peserta: d.no_peserta };
       }));
     }
     /* Jadwal Ujian dari sheet "Jadwal" */
@@ -3810,7 +3811,7 @@ pasang();
     if (!c.url || !c.kunci) return;
     fetch(c.url + '?kunci=' + encodeURIComponent(c.kunci)).then(function (r) { return r.json(); }).then(function (d) {
       if (!d.ok) throw new Error(d.pesan);
-      var h = sidik('v2' + JSON.stringify(d.sheets));
+      var h = sidik('v3' + JSON.stringify(d.sheets));
       if (!manual && h === c.sidik) return;
       var hasil = terapkan(d.sheets, c);
       c.sidik = h; c.info = hasil + ' (' + new Date().toLocaleString('id-ID') + ')'; put(KEY, c);

@@ -2709,14 +2709,14 @@ function fitJadwal() {
                 if(!item || !item.data) { gridHtml += `<div style="visibility:hidden;"></div>`; return; }
                 const s = item.data;
                 if (mode === 'album') {
-                    const img = dnPhotos[s.nisn] || dnPhotos[s.no] || "";
+                    const img = dnPhotos[s.nisn] || (s.nisn ? "" : dnPhotos[s.no]) || "";
                     const imgTag = img ? `<img src="${img}">` : `<div style="font-size:7pt; color:#ccc;">FOTO</div>`;
-                    gridHtml += `<div class="student-card"><div class="photo-frame">${imgTag}</div><div class="id-label">${s.no}</div><div class="nisn-label">NISN: ${s.nisn}</div></div>`;
+                    gridHtml += `<div class="student-card"><div class="photo-frame">${imgTag}</div><div class="id-label">${s.no}</div><div class="nisn-label">NISN: ${s.nisn}</div><div style="width:38mm;font-size:7.5pt;font-weight:800;text-align:center;line-height:1.15;text-transform:uppercase;">${s.nama}</div></div>`;
                 } else {
                     const colIdx = idx % cols;
                     const pal = palette[colIdx % palette.length];
                     const seatStyle = `--dn-head-bg:${pal.head};--dn-soft-bg:${pal.soft};--dn-border:${pal.border};--dn-accent-text:${pal.text};--dn-strip:${pal.strip};`;
-                    const fotoSrc = withFoto ? (dnPhotos[s.nisn] || dnPhotos[s.no] || "") : "";
+                    const fotoSrc = withFoto ? (dnPhotos[s.nisn] || (s.nisn ? "" : dnPhotos[s.no]) || "") : "";
                     const fotoHtml = withFoto
                         ? `<div class="denah-photo-wrap">${fotoSrc ? `<img src="${fotoSrc}" alt="">` : `<div class="denah-photo-ph">FOTO</div>`}</div>`
                         : '';
