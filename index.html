@@ -8756,5 +8756,146 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 })();
 
 </script>
+<script id="sinkron-spreadsheet">
+(function () {
+  var KEY = 'ssSync';
+  function get(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
+  function put(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+  function n(s) { return String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function iso(s) { var m = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/.exec(s || ''); if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); return /^\d{4}-\d\d-\d\d$/.test(s) ? s : ''; }
+  var A = {
+    nama: ['nama', 'nama lengkap', 'nama siswa', 'nama peserta didik', 'nama guru', 'nama ptk'],
+    nisn: ['nisn'], nuptk: ['nuptk'], nip: ['nip'], nrg: ['nrg', 'nomor registrasi guru'],
+    jk: ['jk', 'jenis kelamin', 'l p'], tempat: ['tempat lahir'], tgl: ['tanggal lahir', 'tgl lahir'],
+    kelas: ['rombel saat ini', 'kelas', 'rombel'], nopes: ['no peserta', 'nomor peserta'],
+    ibu: ['nama ibu kandung', 'nama ibu', 'data ibu nama'],
+    jenis: ['jenis ptk', 'jabatan', 'jabatan dinas'], tugas: ['tugas tambahan'], panitia: ['jabatan panitia', 'jabatan dalam panitia'],
+    peserta: ['nomor sertifikat'], tahun: ['tahun sertifikasi'], bidang: ['bidang studi']
+  };
+  /* Membaca satu sheet, termasuk judul 2 baris ala unduhan Dapodik */
+  function baca(sheet) {
+    var r = sheet.rows, h = -1, i;
+    for (i = 0; i < Math.min(r.length, 15); i++) if (r[i].some(function (c) { return A.nama.indexOf(n(c)) > -1; })) { h = i; break; }
+    if (h < 0) return [];
+    var head = r[h].map(n), mulai = h + 1, kn = head.findIndex(function (c) { return A.nama.indexOf(c) > -1; });
+    var sub = r[h + 1];
+    if (sub && !String(sub[kn]).trim() && sub.some(function (c) { return n(c) === 'nama'; })) {
+      var grup = '';
+      head = head.map(function (c, j) { if (c) grup = c; var s = n(sub[j]); return s ? grup + ' ' + s : c; });
+      mulai++;
+    }
+    var idx = {};
+    Object.keys(A).forEach(function (f) { for (var a = 0; a < A[f].length; a++) { var j = head.indexOf(A[f][a]); if (j > -1) { idx[f] = j; return; } } });
+    return r.slice(mulai).map(function (row) {
+      var o = {};
+      Object.keys(idx).forEach(function (f) { o[f] = String(row[idx[f]] == null ? '' : row[idx[f]]).replace(/^'/, '').trim(); });
+      o.jk = /^p/i.test(o.jk || '') ? 'P' : (/^l/i.test(o.jk || '') ? 'L' : '');
+      o.kelas = (o.kelas || '').replace(/^kelas\s*/i, '');
+      o.sheet = n(sheet.nama); o.adaNisn = 'nisn' in idx; o.adaKelas = 'kelas' in idx;
+      o.adaGtk = 'nuptk' in idx || 'nip' in idx || 'jenis' in idx || 'nrg' in idx;
+      return o;
+    }).filter(function (o) { return o.nama && !/^\d+$/.test(o.nama); });
+  }
+  function sama(a, b) { return n(String(a.nama).split(',')[0]) === n(String(b.nama).split(',')[0]); }
+  function cari(list, o, id) {
+    return list.find(function (x) { return o[id] && x[id] === o[id]; }) || list.find(function (x) { return sama(x, o) && (!x[id] || !o[id]); });
+  }
+  function unik(list) { var s = {}; return list.filter(function (o) { var k = o.nisn || o.nuptk || n(o.nama) + o.tgl; return s[k] ? false : (s[k] = 1); }); }
+
+  function terapkan(sheets, cfg) {
+    var semua = [].concat.apply([], sheets.map(baca));
+    var pan = semua.filter(function (o) { return /panitia/.test(o.sheet); });
+    var lain = semua.filter(function (o) { return !/panitia|alumni|keluar|lulus|mutasi/.test(o.sheet); });
+    var gtk = unik(lain.filter(function (o) { return /guru|gtk|ptk|tendik|pegawai/.test(o.sheet) || (!o.adaNisn && !o.adaKelas && o.adaGtk); }));
+    var siswa = unik(lain.filter(function (o) { return gtk.indexOf(o) < 0 && !/guru|gtk|ptk|tendik|pegawai/.test(o.sheet) && (o.adaNisn || o.adaKelas); }));
+    if (!siswa.length && !gtk.length) throw new Error('Tidak ada data terbaca. Pastikan ada kolom Nama dan NISN/Kelas (siswa) atau NUPTK/NIP/Jenis PTK (guru).');
+    if (siswa.length) {
+      var lama = get('dbSiswa', []);
+      put('dbSiswa', siswa.map(function (o, i) {
+        var x = cari(lama, o, 'nisn') || {};
+        return { id: x.id || Date.now() + i, no_peserta: o.nopes || x.no_peserta || '', nisn: o.nisn || '', nama: o.nama, jk: o.jk, tempat_lahir: o.tempat || '', tgl_lahir: o.tgl || '', kelas: o.kelas || '', foto: x.foto || '' };
+      }));
+      var meja = get('db_murid_presisi', []);
+      meja.forEach(function (m) { var s = m.nisn && siswa.find(function (o) { return o.nisn === m.nisn; }); if (s) { m.nama = s.nama; m.kelas = s.kelas; } });
+      if (meja.length) put('db_murid_presisi', meja);
+    }
+    function kartu(key, id, data, peta) {
+      if (!data.length) return;
+      var st = get(key, {}), lama = st.list || [];
+      var baru = data.map(function (o, i) {
+        var r = peta(o), x = cari(lama, r, id) || {};
+        Object.keys(r).forEach(function (k) { if (!r[k] && x[k]) r[k] = x[k]; });
+        r.id = x.id || 'ss' + key + i + Date.now().toString(36); r.photo = x.photo || '';
+        return r;
+      });
+      /* entri yang diketik manual tetap disimpan */
+      st.list = baru.concat(lama.filter(function (x) { return String(x.id).indexOf('ss') !== 0 && !cari(baru, x, id); }));
+      put(key, st);
+    }
+    var jk = function (o) { return o.jk === 'L' ? 'Laki-laki' : o.jk === 'P' ? 'Perempuan' : ''; };
+    kartu('kdNisn', 'nisn', siswa.filter(function (o) { return o.nisn; }), function (o) { return { nisn: o.nisn, nama: o.nama, gender: jk(o), tempat: o.tempat || '', tanggal: iso(o.tgl), ibu: o.ibu || '' }; });
+    kartu('kdNuptk', 'nuptk', gtk.filter(function (o) { return o.nuptk; }), function (o) { return { nuptk: o.nuptk, nama: o.nama, gender: jk(o), tempat: o.tempat || '', tanggal: iso(o.tgl) }; });
+    kartu('kdNrg', 'nrg', gtk.filter(function (o) { return o.nrg; }), function (o) { return { nrg: o.nrg, nama: o.nama, nuptk: o.nuptk || '', peserta: o.peserta || '', tahun: o.tahun || '', bidang: o.bidang || '' }; });
+    var p = get('dbPanitia', []);
+    if (pan.length) {
+      put('dbPanitia', pan.map(function (o, i) {
+        var g = gtk.find(function (x) { return sama(x, o); }) || {};
+        return { id: Date.now() + i, nama: o.nama, nip: o.nip || g.nip || '', jabatan_dinas: o.jenis || g.jenis || '', jabatan_panitia: o.panitia || '' };
+      }));
+    } else if (p.length) {
+      p.forEach(function (x) { var g = gtk.find(function (o) { return sama(o, x); }); if (g && g.nip) x.nip = g.nip; });
+      put('dbPanitia', p);
+    }
+    var ks = gtk.find(function (o) { return /^(plt )?kepala sekolah/.test(n(o.jenis)) || /^(plt )?kepala sekolah/.test(n(o.tugas)); });
+    var sek = get('dbSekolah', null);
+    if (ks && sek && cfg.kepsek) { sek.nama_kepsek = ks.nama; sek.nip_kepsek = ks.nip || ''; put('dbSekolah', sek); }
+    return siswa.length + ' siswa, ' + gtk.length + ' guru/tendik';
+  }
+  function sidik(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
+  function sinkron(manual) {
+    var c = get(KEY, {});
+    if (!c.url || !c.kunci) return;
+    fetch(c.url + '?kunci=' + encodeURIComponent(c.kunci)).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.ok) throw new Error(d.pesan);
+      var h = sidik(JSON.stringify(d.sheets));
+      if (!manual && h === c.sidik) return;
+      var hasil = terapkan(d.sheets, c);
+      c.sidik = h; c.info = hasil + ' (' + new Date().toLocaleString('id-ID') + ')'; put(KEY, c);
+      var go = function () { location.reload(); };
+      if (manual) Swal.fire('Berhasil', hasil, 'success').then(go); else go();
+    }).catch(function (e) {
+      var m = e.name === 'QuotaExceededError' ? 'Penyimpanan browser penuh.' : e.message;
+      if (manual) Swal.fire('Gagal sinkron', m, 'error'); else console.warn('Sinkron gagal:', m);
+    });
+  }
+  function atur() {
+    var c = get(KEY, {});
+    Swal.fire({
+      title: 'Sinkron Spreadsheet',
+      html: '<input id="ss-url" class="swal2-input" placeholder="URL Web App (…/exec)"><input id="ss-key" class="swal2-input" placeholder="Kunci aplikasi">' +
+        '<label style="display:block"><input type="checkbox" id="ss-auto"> Otomatis saat aplikasi dibuka</label><label style="display:block"><input type="checkbox" id="ss-ks"> Isi Kepala Sekolah dari data guru</label><p id="ss-info" style="font-size:13px"></p>',
+      didOpen: function () {
+        document.getElementById('ss-url').value = c.url || ''; document.getElementById('ss-key').value = c.kunci || '';
+        document.getElementById('ss-auto').checked = c.auto !== false; document.getElementById('ss-ks').checked = c.kepsek !== false;
+        document.getElementById('ss-info').textContent = c.info ? 'Terakhir: ' + c.info : '';
+      },
+      showCancelButton: true, confirmButtonText: 'Simpan & Sinkron', cancelButtonText: 'Batal',
+      preConfirm: function () {
+        var u = document.getElementById('ss-url').value.trim(), k = document.getElementById('ss-key').value.trim();
+        if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u) || !k) { Swal.showValidationMessage('Isi URL yang berakhiran /exec dan kuncinya.'); return false; }
+        return { url: u, kunci: k, auto: document.getElementById('ss-auto').checked, kepsek: document.getElementById('ss-ks').checked };
+      }
+    }).then(function (x) { if (x.isConfirmed) { put(KEY, x.value); sinkron(true); } });
+  }
+  var ref = document.querySelector('.nav-item-custom[onclick*="\'siswa\'"]');
+  if (ref) {
+    var m = document.createElement('div'); m.className = 'nav-item-custom nav-link mb-1 rounded';
+    m.innerHTML = '<i class="fa-solid fa-rotate"></i> Sinkron Spreadsheet'; m.onclick = atur;
+    ref.parentNode.appendChild(m);
+  }
+  if (get(KEY, {}).auto && localStorage.getItem('currentUser')) sinkron(false);
+  window.ssTerapkan = terapkan;
+})();
+</script>
 </body>
 </html>
